@@ -22,7 +22,7 @@ function keuzeSpelers() { return keuzeTeams().flatMap(t => [...spelers(t.id), ..
 function maakLijst() {
   const ts = keuzeTeams(), sp = keuzeSpelers().filter(p => !heeftFilter('speler') || !F.speler || p.id === F.speler);
   const van = t => sp.filter(p => p.teamId === t.id), nm = p => naam(p) + (F.wie === 'alle' && isWeg(p) ? ' (gearchiveerd)' : '');
-  if (F.soort === 'spelers') return ts.map(t => ({ titel: `${t.name}. Coach: ${t.coach || 'nog niet ingevuld'}${t.assistant ? `, hulpcoach: ${t.assistant}` : ''}`, kop: ['Nr.', 'Voornaam', 'Naam', 'Bij het nationale team'], rijen: van(t).map((p, i) => [i + 1, p.first, p.last, periodes(p, kort).join('\n')]) })).filter(d => d.rijen.length);
+  if (F.soort === 'spelers') return ts.map(t => ({ titel: `${t.name}. Coach: ${t.coach || 'nog niet ingevuld'}${t.assistant ? `, hulpcoach: ${t.assistant}` : ''}${t.manager ? `, verantwoordelijke: ${t.manager}` : ''}`, kop: ['Nr.', 'Voornaam', 'Naam', 'Bij het nationale team'], rijen: van(t).map((p, i) => [i + 1, p.first, p.last, periodes(p, kort).join('\n')]) })).filter(d => d.rijen.length);
   if (F.soort === 'saldo') {
     const l = sp.map(p => ({ p, t: S.teams[p.teamId], c: saldo(p.id) })).filter(({ t, c }) => F.saldo === 'alle' || (F.saldo === 'laden' ? c <= 0 : c > 0 && c < t.fee));
     return l.length ? [{ kop: ['Speler', 'Team', 'Saldo (€)'], rechts: [2], rijen: l.map(({ p, t, c }) => [nm(p), t.name, getal(c)]), totaal: ['Totaal', '', getal(l.reduce((s, x) => s + x.c, 0))] }] : [];

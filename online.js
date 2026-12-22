@@ -3,8 +3,10 @@
    De wachtrij gaat naar de databank zodra er verbinding is. */
 'use strict';
 const TABEL = {
-  teams: { nr: r => r.id, uit: o => ({ id: o.id, name: o.name, color: o.color, sort: o.order, archived: o.archived, coach: o.coach, assistant: o.assistant, fee: o.fee, dur: o.dur, loc: o.loc, pay_exc: o.payExc, pay_abs: o.payAbs }),
-    in: r => ({ id: r.id, name: r.name, color: r.color, order: r.sort, archived: r.archived, coach: r.coach, assistant: r.assistant, fee: r.fee, dur: r.dur, loc: r.loc, payExc: r.pay_exc, payAbs: r.pay_abs }) },
+  /* Rechten. Een login zelf wordt in Supabase gemaakt; hier wijzigt alleen naam, rol en teams. */
+  users: { tabel: 'beheerders', sleutel: 'user_id', wijzig: true, uit: o => ({ naam: o.naam, rol: o.rol, teams: o.teams }), in: r => ({ id: r.user_id, naam: r.naam, email: r.email, rol: r.rol, teams: r.teams }) },
+  teams: { uit: o => ({ id: o.id, name: o.name, color: o.color, sort: o.order, archived: o.archived, coach: o.coach, assistant: o.assistant, manager: o.manager || '', fee: o.fee, dur: o.dur, loc: o.loc, pay_exc: o.payExc, pay_abs: o.payAbs }),
+    in: r => ({ id: r.id, name: r.name, color: r.color, order: r.sort, archived: r.archived, coach: r.coach, assistant: r.assistant, manager: r.manager, fee: r.fee, dur: r.dur, loc: r.loc, payExc: r.pay_exc, payAbs: r.pay_abs }) },
   players: { uit: o => ({ id: o.id, team_id: o.teamId, first: o.first, last: o.last, archived: o.archived, periods: o.periods }), in: r => ({ id: r.id, teamId: r.team_id, first: r.first, last: r.last, archived: r.archived, periods: r.periods }) },
   events: { uit: o => ({ id: o.id, team_id: o.teamId, type: o.type, start_on: o.start, end_on: o.end, start_at: o.time || null, dur: o.dur ?? null, loc: o.loc, note: o.note, fee: o.fee ?? null, pay_exc: !!o.payExc, pay_abs: !!o.payAbs, token: o.token }),
     in: r => ({ id: r.id, teamId: r.team_id, type: r.type, start: r.start_on, end: r.end_on, loc: r.loc, note: r.note, token: r.token, ...(r.type === 'training' ? { time: r.start_at.slice(0, 5), dur: r.dur, fee: r.fee, payExc: r.pay_exc, payAbs: r.pay_abs } : {}) }) },
@@ -49,7 +51,7 @@ const Online = {
     } catch (e) { fout = e; }
     this.bezig = false;
     if (fout) {
-      if (fout.geenToegang) { this.klaar = false; this.scherm('Deze login heeft nog geen toegang tot de app.'); return; }
+      if (fout.geenToegang) { this.klaar = false; try { localStorage.removeItem('nt-cache'); } catch { /* niets bewaard */ } this.scherm('Deze login heeft nog geen rechten in de app. Vraag een beheerder om ze in te stellen.'); return; }
       const was = this.weg; this.weg = true; console.warn('databank', fout.message || fout);
       if (!this.klaar) this.scherm('Geen verbinding met de databank. Probeer het later opnieuw.'); else if (!was) this.teken();
     } else if (this.weer || this.rij.length) { this.weer = false; this.straks(0); }
@@ -57,29 +59,28 @@ const Online = {
   teken() { if (blad.open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { $('#kop .balk') && ($('#kop .balk').innerHTML = this.balk()); return; } teken(); },
   /* Een fout van de databank zelf (code 22… of 23…) lost niet vanzelf op: die wijziging vervalt, met een melding. */
   async stuur({ soort, id, o }) {
-    const t = TABEL[soort], q = this.sb.from(soort); let r;
-    if (o) r = await q.upsert(t.uit(o), { onConflict: t.paar ? 'event_id,player_id' : 'id' });
+    const t = TABEL[soort], q = this.sb.from(t.tabel || soort); let r;
+    if (t.wijzig) r = await q.update(t.uit(o)).eq(t.sleutel, id);
+    else if (o) r = await q.upsert(t.uit(o), { onConflict: t.paar ? 'event_id,player_id' : 'id' });
     else if (t.paar) { const [e, p] = id.split('_'); r = await q.delete().eq('event_id', e).eq('player_id', p); }
     else r = await q.delete().eq('id', id);
     if (!r.error) return;
-    if (/^2[23]/.test(r.error.code || '')) { console.warn('geweigerd', soort, r.error.message); toast('Een wijziging kon niet bewaard worden. De laatste gegevens zijn opnieuw geladen.'); return; }
+    if (/^2[23]/.test(r.error.code || '') || /row-level security/.test(r.error.message || '')) { console.warn('geweigerd', soort, r.error.message); toast('Een wijziging kon niet bewaard worden. De laatste gegevens zijn opnieuw geladen.'); return; }
     throw r.error;
   },
   async haal() {
-    const b = await this.sb.from('beheerders').select('user_id');
-    if (b.error) throw b.error;
-    if (!b.data.length) throw { geenToegang: true };
     const uit = {};
     for (const k of SOORTEN) {
       const t = TABEL[k]; uit[k] = {};
       for (let i = 0; ; i += 1000) {
-        let q = this.sb.from(k).select('*');
-        q = t.paar ? q.order('event_id').order('player_id') : q.order('id');
+        let q = this.sb.from(t.tabel || k).select('*');
+        q = t.paar ? q.order('event_id').order('player_id') : q.order(t.sleutel || 'id');
         const { data, error } = await q.range(i, i + 999);
         if (error) throw error;
         for (const r of data) { const o = t.in(r); uit[k][o.id] = o; }
         if (data.length < 1000) break;
       }
+      if (k === 'users' && (uit.users[this.user.id]?.rol || 'geen') === 'geen') throw { geenToegang: true };
     }
     return uit;
   },
@@ -87,7 +88,7 @@ const Online = {
     const n = this.rij.length, s = this.weg ? `Geen verbinding. ${n ? `${n === 1 ? '1 wijziging wacht op dit toestel en wordt' : `${n} wijzigingen wachten op dit toestel en worden`} later verstuurd.` : 'Je ziet de laatst geladen gegevens.'}` : window.NT_CONFIG.test ? 'Testgegevens: alle namen zijn verzonnen' : '';
     return s ? `<div class="test">${s}</div>` : '';
   },
-  voet() { return `<h2>Aangemeld</h2><p class="klein">${esc(this.user.email)}</p><div class="knoppen"><button class="knop licht" data-act="wachtwoord">Wachtwoord wijzigen</button><button class="knop licht" data-act="afmelden">Afmelden</button></div>`; },
+  voet() { return `<h2>Aangemeld</h2><p class="klein">${esc(this.user.email)}${magAlles() ? '' : ', met rechten voor ' + (ploegen(true).map(t => esc(t.name)).join(' en ') || 'nog geen team')}</p><div class="knoppen"><button class="knop licht" data-act="wachtwoord">Wachtwoord wijzigen</button><button class="knop licht" data-act="afmelden">Afmelden</button></div>`; },
   scherm(melding = '', laden = false) {
     $('#kop').innerHTML = ''; blad.open && blad.close();
     $('#main').innerHTML = `<div class="in log"><img src="icoon-512.png" alt="Red Musketeers"><h1>Nationale Teams</h1>${laden ? '<p style="margin-top:20px">De gegevens worden geladen.</p>' : `<form id="log" novalidate><label class="v"><span>E-mailadres</span><input id="l-mail" type="email" autocomplete="username" autocapitalize="none"></label><label class="v"><span>Wachtwoord</span><input id="l-ww" type="password" autocomplete="current-password"></label><button class="knop" style="width:100%">Aanmelden</button><p class="fout" id="l-fout" role="alert">${esc(melding)}</p></form>`}${MAKER}</div>`;

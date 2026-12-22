@@ -2,7 +2,7 @@
    Met instellingen stuurt online.js elke wijziging naar de databank.
    Bedragen zijn altijd in eurocent. */
 'use strict';
-const SOORTEN = ['teams', 'players', 'events', 'att', 'rsvp', 'tx'];
+const SOORTEN = ['users', 'teams', 'players', 'events', 'att', 'rsvp', 'tx'];
 const S = Object.fromEntries(SOORTEN.map(k => [k, {}]));
 const nieuwId = () => crypto.randomUUID();
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -17,6 +17,7 @@ const Opslag = {
     try { o = JSON.parse(localStorage.getItem(this.sleutel)); } catch { this.blijft = false; }
     if (!o) { this.voorbeeld(); return; }
     for (const k of SOORTEN) S[k] = o[k] || {};
+    if (!o.users) this.gebruikers();
     for (const p of Object.values(S.players)) if (!p.periods) {
       const d = Object.values(S.events).filter(e => S.att[`${e.id}_${p.id}`]).map(e => e.start).sort()[0] || vandaag();
       p.periods = [{ from: d, to: p.archived ? vandaag() : null }];
@@ -25,6 +26,10 @@ const Opslag = {
   bewaar() { try { localStorage.setItem(this.sleutel, JSON.stringify(this.na ? { ...S, wie: Online.user?.id } : S)); } catch { this.blijft = false; } },
   zet(soort, o) { S[soort][o.id] = o; this.na?.(soort, o.id, o); this.bewaar(); return o; },
   wis(soort, id) { const o = S[soort][id]; delete S[soort][id]; if (o) this.na?.(soort, id, null); this.bewaar(); },
+  gebruikers() {
+    for (const [id, naam, rol, teams] of [['u1', 'Jijzelf', 'alles', []], ['u2', 'Medebeheerder', 'alles', []], ['u3', 'Hilde Cools', 'team', ['u16']], ['u4', 'nieuwe.login@voorbeeld.be', 'geen', []]]) S.users[id] = { id, naam, email: id === 'u4' ? naam : `${id}@voorbeeld.be`, rol, teams };
+    if (S.teams.u16) S.teams.u16.manager ||= 'Hilde Cools';
+  },
   voorbeeld() {
     for (const k of SOORTEN) S[k] = {};
     const V = vandaag(), ploegen = [
@@ -33,7 +38,7 @@ const Opslag = {
       ['u21', 'U21', '#1f77c9', 1500, 'Dries Verbeke', 'Joke Segers', ['Arne Coppens', 'Noor Thijs', 'Seppe Lauwers', 'Fien Desmet', 'Robbe Martens', 'Jana Declercq']],
       ['u16', 'U16', '#d98a00', 1500, 'Griet Baert', '', ['Lars Simons', 'Marie Van Damme', 'Finn Leclercq', 'Amber Gerard', 'Stan De Wit', 'Louise Renard', 'Milan Carlier']]];
     ploegen.forEach(([id, name, color, fee, coach, assistant, namen], i) => {
-      S.teams[id] = { id, name, color, order: i, archived: false, coach, assistant, fee, dur: 120, loc: 'Manege Ter Linde', payExc: false, payAbs: false };
+      S.teams[id] = { id, name, color, order: i, archived: false, coach, assistant, manager: '', fee, dur: 120, loc: 'Manege Ter Linde', payExc: false, payAbs: false };
       const sp = namen.map((n, j) => {
         const [first, ...r] = n.split(' '), p = { id: id + '-' + j, teamId: id, first, last: r.join(' '), archived: false, periods: [{ from: plusDagen(V, -110), to: null }] };
         return S.players[p.id] = p;
@@ -56,6 +61,7 @@ const Opslag = {
     });
     S.players['ladies-1'].periods = [{ from: plusDagen(V, -480), to: plusDagen(V, -230) }, { from: plusDagen(V, -110), to: null }];
     for (const n of [0, 1, 2]) S.att[`u21-t${n}_u21-oud`] = { id: `u21-t${n}_u21-oud`, eventId: `u21-t${n}`, playerId: 'u21-oud', status: 'A', fee: null };
+    this.gebruikers();
     S.events.k1 = { id: 'k1', teamId: 'u16', type: 'tornooi', start: plusDagen(V, 18), end: plusDagen(V, 19), loc: 'Hippodroom Noord', note: 'Vertrek om 7 uur aan de manege.' };
     S.events.k2 = { id: 'k2', teamId: 'mix', type: 'kampioenschap', start: plusDagen(V, 60), end: plusDagen(V, 64), loc: 'Frankrijk', note: '' };
     S.events.k3 = { id: 'k3', teamId: 'ladies', type: 'oefenwedstrijd', start: plusDagen(V, 5), end: plusDagen(V, 5), loc: 'Rijhal De Berk', note: '' };
