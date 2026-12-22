@@ -1,0 +1,32 @@
+# Een gratis Supabase-project gaat in pauze als er een week weinig gebeurt.
+# GitHub stopt geplande taken na 60 dagen zonder wijziging in deze repository, vandaar de maandelijkse aantekening.
+name: Databank wakker houden
+on:
+  schedule:
+    - cron: "23 5 * * 1,3,5"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  wakker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kleine vraag aan de databank
+        run: |
+          url=$(sed -n "s/.*url: '\(.*\)'.*/\1/p" config.js)
+          key=$(sed -n "s/.*key: '\(.*\)'.*/\1/p" config.js)
+          curl --fail --silent --show-error -X POST "$url/rest/v1/rpc/training_info" \
+            -H "apikey: $key" -H "Content-Type: application/json" \
+            -d '{"code":"00000000-0000-0000-0000-000000000000"}'
+      - name: Repository actief houden
+        run: |
+          maand=$(date +%Y-%m)
+          if [ "$(cat .github/laatste-controle.txt 2>/dev/null)" != "$maand" ]; then
+            echo "$maand" > .github/laatste-controle.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/laatste-controle.txt
+            git commit -m "Maandelijkse controle $maand"
+            git push
+          fi
