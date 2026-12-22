@@ -1,5 +1,6 @@
 'use strict';
 const online = !!window.NT_CONFIG?.url;
+const MAKER = '<p class="maker">Idee en samenstelling: Sven Beirnaert</p>';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = c => new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' }).format((c || 0) / 100);
@@ -93,7 +94,8 @@ const V = {
       ${nu.length ? `<h2>Vandaag</h2>${itemLijst(nu)}` : ''}
       ${open.length ? `<h2>Aanwezigheden nog in te vullen</h2>${itemLijst(open)}` : ''}
       <h2>Binnenkort</h2>${itemLijst(vol.slice(0, 3), 'Niets gepland.')}
-      ${online ? Online.voet() : `<h2>Testversie</h2><p class="klein">Alle namen zijn verzonnen. Wat je invult, blijft alleen op dit toestel${Opslag.blijft ? '' : ' en verdwijnt als je de pagina sluit'}.</p><button class="knop licht" data-act="herbegin">Voorbeeld terugzetten</button>`}`];
+      ${online ? Online.voet() : `<h2>Testversie</h2><p class="klein">Alle namen zijn verzonnen. Wat je invult, blijft alleen op dit toestel${Opslag.blijft ? '' : ' en verdwijnt als je de pagina sluit'}.</p><button class="knop licht" data-act="herbegin">Voorbeeld terugzetten</button>`}
+      ${MAKER}`];
   },
   portefeuilles() {
     const l = saldoLijst(), tot = l.reduce((s, r) => s + r.c, 0);

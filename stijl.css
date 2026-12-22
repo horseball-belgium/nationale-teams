@@ -94,3 +94,5 @@ h3{font-size:16px;margin:18px 0 8px}.tot td{font-weight:750}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px;align-items:end}
 .log{max-width:400px;margin:24px auto;text-align:center}.log form{text-align:left;padding:18px 0}.log img{width:150px}
 .periode{margin:0 0 6px}
+.tegels{background:#171414;margin:-16px -16px 0;padding:18px 16px;box-shadow:0 0 0 100vmax #171414;clip-path:inset(0 -100vmax)}
+.maker{text-align:center;font-size:14px;color:var(--zacht);margin:32px 0 0}
