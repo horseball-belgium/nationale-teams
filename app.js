@@ -120,7 +120,7 @@ const V = {
     const a = spelers(id), g = spelers(id, true), kom = items(id).filter(e => e.end >= vandaag()).slice(0, 3);
     const rij = p => { const c = saldo(p.id), n = Object.values(S.att).filter(x => x.playerId === p.id && x.status === 'A').length; return `<li><a class="rij" href="#p-${p.id}"><div><strong>${esc(naam(p))}</strong><span class="klein">${p.archived ? 'Tot ' + dat(p.periods.at(-1).to, { day: 'numeric', month: 'long', year: 'numeric' }) : p.periods.at(-1).from > vandaag() ? 'Vanaf ' + dat(p.periods.at(-1).from, { day: 'numeric', month: 'long', year: 'numeric' }) : `${n} ${n === 1 ? 'training' : 'trainingen'}`}</span></div>${saldoTag(c, t)}${bedrag(c)}</a></li>`; };
     return [t.name + (t.archived ? ' (gearchiveerd)' : ''), `<div class="kaart"><dl><dt>Coach</dt><dd>${esc(t.coach) || 'Nog niet ingevuld'}</dd><dt>Hulpcoach</dt><dd>${esc(t.assistant) || 'Geen'}</dd><dt>Verantwoordelijke</dt><dd>${esc(t.manager) || 'Nog niet ingevuld'}</dd><dt>Bijdrage</dt><dd>${eur(t.fee)} per training</dd><dt>Wie betaalt</dt><dd>${wieBetaalt(t)}</dd></dl>
-      <div class="knoppen" style="margin-bottom:0"><button class="knop licht" data-act="ploeg" data-w="${id}">${I.pen}Team aanpassen</button></div></div>
+      ${magAlles() ? `<div class="knoppen" style="margin-bottom:0"><button class="knop licht" data-act="ploeg" data-w="${id}">${I.pen}Team aanpassen</button></div>` : ''}</div>
       <h2>Spelers (${a.length})</h2>${a.length ? `<ul class="lijst">${a.map(rij).join('')}</ul>` : '<div class="kaart leeg">Voeg de eerste spelers toe.</div>'}
       <div class="knoppen"><button class="knop" data-act="spelers" data-w="${id}">${I.plus}Spelers toevoegen</button>${a.length ? `<button class="knop licht" data-act="groepskost" data-w="${id}">Kost aanrekenen</button>` : ''}</div>
       ${g.length ? `<h2>Niet meer bij het team</h2><ul class="lijst">${g.map(rij).join('')}</ul>` : ''}
@@ -136,7 +136,7 @@ const V = {
       <p class="klein" style="margin:0">${n('A')} keer aanwezig, ${n('V')} keer verontschuldigd, ${n('N')} keer afwezig</p></div>
       <h2>Bij het nationale team</h2><div class="kaart">${periodes(p).map(x => `<p class="periode">${hoofd(x)}</p>`).join('')}</div>
       <h2>Trainingen en betalingen</h2>${regels.length ? `<ul class="lijst">${regels.map(r => `<li>${r.h}<div><strong>${r.t}</strong><span class="klein">${dat(r.d)}${r.n ? ', ' + esc(r.n) : ''}</span></div>${r.s ? `<span class="tag ${{ A: 'goed', V: 'let', N: 'fout' }[r.s]}">${STATUS[r.s]}</span>` : ''}<span class="bedrag ${r.c > 0 ? 'plus' : ''}">${r.c > 0 ? '+' : ''}${eur(r.c)}</span>${r.h[1] === 'a' ? '</a>' : '</button>'}</li>`).join('')}</ul>` : '<div class="kaart leeg">Nog niets genoteerd.</div>'}
-      <div class="knoppen"><button class="knop licht" data-act="speler" data-w="${id}">${I.pen}Naam of datums aanpassen</button><button class="knop licht" data-act="archief" data-w="${id}">${p.archived ? 'Terug opnemen in het team' : 'Archiveren'}</button>${!heeftGeschiedenis(id) ? `<button class="knop licht weg" data-act="wis-speler" data-w="${id}">Verwijderen</button>` : ''}</div>`, 't-' + p.teamId, t.name + (p.archived ? ', gearchiveerd' : '')];
+      <div class="knoppen"><button class="knop licht" data-act="speler" data-w="${id}">${I.pen}Naam of datums aanpassen</button><button class="knop licht" data-act="archief" data-w="${id}">${p.archived ? 'Terug opnemen in het team' : 'Archiveren'}</button>${magAlles() && !heeftGeschiedenis(id) ? `<button class="knop licht weg" data-act="wis-speler" data-w="${id}">Verwijderen</button>` : ''}</div>`, 't-' + p.teamId, t.name + (p.archived ? ', gearchiveerd' : '')];
   },
   e(id) {
     const e = S.events[id]; if (!e) return null;
@@ -231,11 +231,11 @@ function ploegForm(id) {
   const t = S.teams[id] || { name: '', color: Object.values(KLEUREN)[ploegen(true).length % 8], coach: '', assistant: '', fee: 1500, dur: 120, loc: '', payExc: false, payAbs: false };
   open(`<h2>${id ? 'Team aanpassen' : 'Nieuw team'}</h2>${veld('t-naam', 'Naam van het team', t.name)}
     <fieldset><legend>Kleur in de kalender</legend>${Object.entries(KLEUREN).map(([n, k]) => `<label class="kleur" style="--k:${k}"><input type="radio" name="kleur" value="${k}" ${k === t.color ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
-    ${veld('t-coach', 'Coach', t.coach)}${veld('t-hulp', 'Hulpcoach (niet verplicht)', t.assistant)}${veld('t-ver', 'Ploegverantwoordelijke (niet verplicht)', t.manager || '')}${magAlles() ? '<p class="klein">Wat die in de app mag, stel je in bij Teams, onder "Gebruikers en rechten".</p>' : ''}
+    ${veld('t-coach', 'Coach', t.coach)}${veld('t-hulp', 'Hulpcoach (niet verplicht)', t.assistant)}${veld('t-ver', 'Ploegverantwoordelijke (niet verplicht)', t.manager || '')}<p class="klein">Wat die in de app mag, stel je in bij Teams, onder "Gebruikers en rechten".</p>
     ${veld('t-fee', 'Standaardbijdrage per training (€)', invoer(t.fee), 'inputmode="decimal"')}${veld('t-loc', 'Vaste locatie (niet verplicht)', t.loc)}
     <fieldset><legend>Wie betaalt, naast wie aanwezig is?</legend>${vink('t-exc', 'Wie verontschuldigd is', t.payExc)}${vink('t-abs', 'Wie afwezig is', t.payAbs)}</fieldset>
     ${id ? vink('t-toe', 'Bijdrage en betaalregel ook toepassen op de geplande trainingen', true) + '<p class="klein">Voorbije trainingen veranderen niet. Een afwijkende bijdrage blijft staan.</p>' : ''}
-    ${bewaarKnop()}${id && magAlles() ? `<button type="button" class="knop licht" data-act="ploeg-arch" data-w="${id}">${t.archived ? 'Team terug actief maken' : 'Team archiveren'}</button>` : ''}`, () => {
+    ${bewaarKnop()}${id ? `<button type="button" class="knop licht" data-act="ploeg-arch" data-w="${id}">${t.archived ? 'Team terug actief maken' : 'Team archiveren'}</button>` : ''}`, () => {
     const name = $('#t-naam').value.trim(), fee = leesBedrag($('#t-fee').value);
     if (!name) return fout('Geef het team een naam.');
     if (fee === null) return fout('Vul een geldig bedrag in, bijvoorbeeld 15 of 12,50.');
@@ -273,7 +273,7 @@ function gebruikerForm(id) {
   const u = S.users[id], ik = id === ikId();
   open(`<h2>Rechten van ${esc(u.naam)}</h2>${veld('g-naam', 'Naam', u.naam)}
     ${ik ? '<p class="klein">Je eigen rechten kan je niet wijzigen. Zo blijft er altijd iemand met alle rechten.</p>' : `<fieldset><legend>Wat mag deze gebruiker?</legend>${[['alles', 'Alle rechten, voor alle teams en gebruikers'], ['team', 'Alleen de teams die je hieronder aanduidt'], ['geen', 'Geen toegang']].map(([w, l]) => `<label class="vink"><input type="radio" name="rol" value="${w}" ${u.rol === w ? 'checked' : ''}>${l}</label>`).join('')}</fieldset>
-    <fieldset id="g-teams" ${u.rol === 'team' ? '' : 'hidden'}><legend>Teams</legend>${ploegen().map(t => `<label class="vink"><input type="checkbox" name="gt" value="${t.id}" ${u.teams.includes(t.id) ? 'checked' : ''}>${esc(t.name)}</label>`).join('')}<p class="klein">Spelers, kalender, aanwezigheden en portefeuilles van deze teams bekijken en wijzigen. Andere teams zijn niet zichtbaar.</p></fieldset>`}${bewaarKnop()}`, () => {
+    <fieldset id="g-teams" ${u.rol === 'team' ? '' : 'hidden'}><legend>Teams</legend>${ploegen().map(t => `<label class="vink"><input type="checkbox" name="gt" value="${t.id}" ${u.teams.includes(t.id) ? 'checked' : ''}>${esc(t.name)}</label>`).join('')}<p class="klein">Mag de kalender, aanwezigheden en portefeuilles van deze teams beheren en spelers toevoegen of archiveren. Mag het team zelf, de coach, hulpcoach en ploegverantwoordelijke niet wijzigen. Andere teams zijn niet zichtbaar.</p></fieldset>`}${bewaarKnop()}`, () => {
     const nm = $('#g-naam').value.trim(); if (!nm) return fout('Vul een naam in.');
     const rol = ik ? u.rol : blad.querySelector('[name=rol]:checked').value, teams = ik ? u.teams : rol === 'team' ? [...blad.querySelectorAll('[name=gt]:checked')].map(x => x.value) : [];
     if (!ik && rol === 'team' && !teams.length) return fout('Duid minstens één team aan.');
